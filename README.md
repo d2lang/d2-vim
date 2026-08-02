@@ -23,13 +23,13 @@ The Vim plugin for [D2](https://d2lang.com) files.
 
 ### Using [vim-plug](https://github.com/junegunn/vim-plug)
 ```vim
-Plug 'terrastruct/d2-vim'
+Plug 'd2lang/d2-vim'
 ```
 
 ### Using [lazy.nvim](https://github.com/folke/lazy.nvim)
 ```lua
 {
-  "terrastruct/d2-vim",
+  "d2lang/d2-vim",
   ft = { "d2" },
 }
 ```
