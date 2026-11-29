@@ -29,8 +29,10 @@ COMMANDS                                                          *d2-commands*
   automatically before each save operation.
 
 :D2Validate                                                          *:D2Validate*
-  Validate the current buffer using `d2 validate`. This checks for syntax
-  errors and populates the quickfix or location list with any issues found.
+  Validate the current buffer using `d2 validate`. Errors (E) and warnings
+  (W) appear in the quickfix or location list. With JSON-capable D2
+  binaries, warnings include their rule code. Older binaries use text
+  diagnostics.
   Does not modify the buffer.
 
 :D2ValidateToggle                                              *:D2ValidateToggle*
@@ -143,11 +145,12 @@ Customize the command used for validation.
 Default: "d2 validate"
 
                                                   *g:d2_validate_fail_silently*
-Control whether validation errors are displayed.
-Default: 0 (show errors)
+Keep the diagnostic list closed when validation reports warnings or errors.
+The list is still updated.
+Default: 0 (open the list)
 
                                                              *g:d2_list_type*
-Choose between quickfix and location list for displaying validation errors.
+Choose between quickfix and location list for displaying validation diagnostics.
 Options: "quickfix" or "locationlist"
 Default: "quickfix"
 
