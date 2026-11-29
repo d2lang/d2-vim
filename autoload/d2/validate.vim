@@ -1,69 +1,101 @@
-" d2#validate#Validate validates the current buffer using d2 validate
-function! d2#validate#Validate() abort
-  " Save current buffer to a temporary file
-  let l:tmpname = tempname() . '.d2'
-  silent execute 'write! ' . fnameescape(l:tmpname)
-
-  " Run d2 validate
-  let l:cmd = get(g:, 'd2_validate_command', 'd2 validate') . ' ' . shellescape(l:tmpname)
-  let l:output = system(l:cmd)
-  let l:exit_code = v:shell_error
-
-  " Clean up temp file
-  call delete(l:tmpname)
-
-  " Clear previous errors
-  let l:list_type = get(g:, 'd2_list_type', 'quickfix')
-  if l:list_type == 'locationlist'
-    call setloclist(0, [], 'r')
-  else
-    call setqflist([], 'r')
+function! s:Item(file, line, col, type, text, dir, input) abort
+  let item = {'text': a:text, 'type': a:type, 'lnum': a:line, 'col': a:col}
+  if a:file ==# a:input || a:file ==# '-'
+    let item.bufnr = bufnr('%')
+  elseif !empty(a:file)
+    " Imports can be reported relative to the file or stdin working directory.
+    let item.filename = a:file =~# '^\%(/\|\a:[/\\]\|\\\\\)' ? a:file : a:dir . '/' . a:file
+  elseif a:line > 0
+    let item.bufnr = bufnr('%')
   endif
+  return item
+endfunction
 
-  " If validation passed, notify and return
-  if l:exit_code == 0
-    echo "D2 validation passed"
-    return
-  endif
-
-  " Parse errors from output
-  let l:errors = []
-  let l:filename = expand('%:p')
-  
-  " D2 error format: "err: [path:] line:col: message"
-  for l:line in split(l:output, '\n')
-    if l:line =~ '^err:'
-      let l:parts = matchlist(l:line, '^err:\s*\%(.*:\s*\)\?\(\d\+\):\(\d\+\):\s*\(.*\)')
-      if len(l:parts) > 3
-        call add(l:errors, {
-          \ 'filename': l:filename,
-          \ 'lnum': str2nr(l:parts[1]),
-          \ 'col': str2nr(l:parts[2]),
-          \ 'text': l:parts[3],
-          \ 'type': 'E'
-          \ })
+function! s:ReadReport(output) abort
+  " d2 emits one JSON object on stdout. system() can also include stderr,
+  " for instance when a configured --max-warnings limit was exceeded.
+  for line in split(a:output, "\n")
+    if line !~# '^\s*{'
+      continue
+    endif
+    try
+      let report = json_decode(line)
+      if type(report) == type({}) && get(report, 'format_version', '') =~# '^1\.' && type(get(report, 'diagnostics', 0)) == type([])
+        return report
       endif
+    catch /^Vim\%((\a\+)\)\=:E/
+    endtry
+  endfor
+  return {}
+endfunction
+
+function! s:LegacyItems(output, status, dir, input) abort
+  let items = []
+  for line in split(a:output, "\n")
+    " Older releases prefix the first error with the Go function name.
+    let line = substitute(line, '^err:\s*\S\+\.validateCmd:\s*', 'err: ', '')
+    let parts = matchlist(line, '^\(err\|warn\):\s*\%(\(.\{-}\):\s*\)\?\(\d\+\):\(\d\+\):\s*\(.*\)$')
+    if !empty(parts)
+      call add(items, s:Item(parts[2], str2nr(parts[3]), str2nr(parts[4]),
+            \ parts[1] ==# 'warn' ? 'W' : 'E', parts[5], a:dir, a:input))
+    elseif line =~# '^\%(err\|warn\):'
+      call add(items, {'type': line =~# '^warn:' ? 'W' : 'E', 'text': substitute(line, '^\w\+:\s*', '', '')})
     endif
   endfor
+  if empty(items) && a:status != 0
+    call add(items, {'type': 'E', 'text': empty(a:output) ? 'D2 validation failed' : trim(a:output)})
+  endif
+  return items
+endfunction
 
-  " Populate error list
-  if !empty(l:errors)
-    if l:list_type == 'locationlist'
-      call setloclist(0, l:errors, 'r')
-      if !get(g:, 'd2_validate_fail_silently', 0)
-        lopen
+function! d2#validate#Validate() abort
+  let cmd = get(g:, 'd2_validate_command', 'd2 validate')
+  let file = expand('%:p')
+  let dir = empty(file) ? getcwd() : fnamemodify(file, ':h')
+  let items = []
+  let report = {}
+  if exists('*json_decode')
+    " Send the live buffer without saving it. D2 resolves imports from the
+    " containing directory when its input is stdin.
+    let cwd = isdirectory(dir) ? dir : getcwd()
+    let cd = has('win32') && &shell =~? 'cmd\%(.exe\)\?$' ? 'cd /d ' : 'cd '
+    let output = system(cd . shellescape(cwd) . ' && ' . cmd . ' --json -', getline(1, '$'))
+    let report = s:ReadReport(output)
+    for d in get(report, 'diagnostics', [])
+      let code = get(d, 'code', '')
+      let text = (empty(code) ? '' : '[' . code . '] ') . d.message
+      call add(items, s:Item(get(d, 'file', ''), get(d, 'line', 0), get(d, 'column', 0),
+            \ d.severity ==# 'warning' ? 'W' : 'E', text, cwd, '-'))
+    endfor
+  endif
+  if empty(report)
+    " Older d2 binaries and custom commands may accept only an input file.
+    let tmp = ''
+    let input = file
+    try
+      if &modified || !filereadable(file)
+        let tmp = tempname() . '.d2'
+        let input = tmp
+        call writefile(getline(1, '$'), tmp)
       endif
-    else
-      call setqflist(l:errors, 'r')
-      if !get(g:, 'd2_validate_fail_silently', 0)
-        copen
+      let output = system(cmd . ' ' . shellescape(input))
+      let items = s:LegacyItems(output, v:shell_error, getcwd(), input)
+    finally
+      if !empty(tmp)
+        call delete(tmp)
       endif
-    endif
+    endtry
+  endif
+  let loclist = get(g:, 'd2_list_type', 'quickfix') ==# 'locationlist'
+  if loclist
+    call setloclist(0, items, 'r')
   else
-    " If we couldn't parse errors, show the raw output
-    echohl ErrorMsg
-    echo "D2 validation failed: " . substitute(l:output, '\n', ' ', 'g')
-    echohl None
+    call setqflist(items, 'r')
+  endif
+  if empty(items)
+    echo 'D2 validation passed'
+  elseif !get(g:, 'd2_validate_fail_silently', 0)
+    execute loclist ? 'lopen' : 'copen'
   endif
 endfunction
 

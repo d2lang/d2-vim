@@ -135,7 +135,7 @@ Commands:
 - `:D2FmtToggle` - Toggle auto format on save
 
 ### Validation
-D2 files can be validated using `d2 validate`. This can be configured:
+Run `:D2Validate` to see source errors and warnings in the quickfix or location list. When D2 supports JSON validation reports, warnings include the rule code and jump to the source. Older D2 binaries and custom validation commands still work with text diagnostics.
 
 ```vim
 " Enable/disable auto validate on save (default: 0)
@@ -144,10 +144,10 @@ let g:d2_validate_autosave = 0
 " Customize the validate command (default: "d2 validate")
 let g:d2_validate_command = "d2 validate"
 
-" Use quickfix or locationlist for errors (default: "quickfix")
+" Use quickfix or locationlist for diagnostics (default: "quickfix")
 let g:d2_list_type = "quickfix"
 
-" Fail silently when validation fails (default: 0)
+" Keep the list closed when diagnostics are found (default: 0)
 let g:d2_validate_fail_silently = 0
 ```
 
