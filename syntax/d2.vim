@@ -37,10 +37,12 @@ syn region d2Error start=/\S/ end=/\%(\s*\n\)\@=/
 " ********************************************************************************
 
 syn region d2StringUnquoted start=/\%([;[{:]\%(\s*\\\n\)\?\s*\|\\\@<!\n\s*\)\@<=\%([^[:space:]\n#;[\]{}|`$'"\\]\|\${\)/ end=/\%(\s*[\n#;[\]{}|`'"]\)\@=/ contains=d2Substitution,@d2Escape contained
+syn region d2HashValue start=/#/ end=/\%(\s*[\n#;[\]{}|`'"]\)\@=/ contains=d2Substitution,@d2Escape nextgroup=d2Map skipwhite contained
 syn region d2StringQuotedSingle matchgroup=d2Delimiter start=/\%([;[{:]\%(\s*\\\n\)\?\s*\|\\\@<!\n\s*\|'\)\@<='/ end=/'\|\n\@=/ contains=d2LineContinuation        contained
 syn region d2StringQuotedDouble matchgroup=d2Delimiter start=/\%([;[{:]\%(\s*\\\n\)\?\s*\|\\\@<!\n\s*\)\@<="/    end=/"\|\n\@=/ contains=d2Substitution,@d2Escape contained
 
 hi def link d2StringUnquoted     d2String
+hi def link d2HashValue          d2StringUnquoted
 hi def link d2StringQuotedSingle d2String
 hi def link d2StringQuotedDouble d2String
 
@@ -174,6 +176,9 @@ syn region d2Map matchgroup=d2Delimiter start=/\%(\%([;:]\|[^[:space:]\]}]\)\%(\
 " ********************************************************************************
 
 syn region d2KeyValue matchgroup=d2Delimiter start=/:/ end=/\%(\s*[\n#;}]\)\@=/ contains=d2Error,d2LineContinuation,@d2Value
+
+" A leading hash can start an unquoted value after a colon (D2 0.10+).
+syn match d2Delimiter /:\ze[ \t]*#[^[:space:]#;{}]/ nextgroup=d2HashValue skipwhite
 
 syn cluster d2Value contains=d2Null,d2Boolean,@d2Number,@d2String,d2Array,d2Map
 
