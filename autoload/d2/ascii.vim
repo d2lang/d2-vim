@@ -213,6 +213,37 @@ function! d2#ascii#CopyPreview() abort
   echo 'ASCII preview copied to clipboard'
 endfunction
 
+" Return the D2 input and the prefix to restore on replacement.
+function! s:selection_input(first, last) abort
+  let l:lines = getline(a:first, a:last)
+  " A native D2 selection can itself contain comments, quotes and wildcards.
+  if &l:filetype ==# 'd2' || expand('%:e') ==# 'd2'
+    return [l:lines, '']
+  endif
+
+  " Prefer a line commentstring. Keep the common markers for other buffers.
+  let l:indent = matchstr(l:lines[0], '^\s*')
+  let l:marker = trim(matchstr(&l:commentstring, '^.*\ze%s\s*$'))
+  if empty(l:marker) || stridx(l:lines[0], l:indent . l:marker) != 0
+    let l:marker = matchstr(l:lines[0], '^\s*\zs\%(//\|#\|--\|\*\|<!--\|/\*\|"\|;\|%\)')
+  endif
+  if empty(l:marker)
+    return [l:lines, '']
+  endif
+
+  " Match the marker literally. Don't strip a quoted node or a wildcard key.
+  let l:pattern = '^\s*\V' . escape(l:marker, '\') . '\m'
+  let l:pattern .= l:marker ==# '"' || l:marker ==# '*' ? '\%(\s\+\|$\)' : '\s*'
+  let l:clean = []
+  for l:line in l:lines
+    if l:line !~# '^\s*$' && l:line !~# l:pattern
+      return [l:lines, '']
+    endif
+    call add(l:clean, substitute(l:line, l:pattern, '', ''))
+  endfor
+  return [l:clean, l:indent . l:marker . ' ']
+endfunction
+
 " d2#ascii#ReplaceSelection replaces selected D2 code with ASCII render
 function! d2#ascii#ReplaceSelection() range abort
   " let l:version_check = s:get_d2_version_check()
@@ -229,36 +260,9 @@ function! d2#ascii#ReplaceSelection() range abort
   let l:tmpname = tempname() . '.d2'
   let l:output_file = tempname() . '.txt'
   
-  " Get selected text
-  let l:lines = getline(a:firstline, a:lastline)
-  
-  " Detect comment prefix from the first line
-  let l:comment_prefix = ''
-  if len(l:lines) > 0
-    let l:first_line = l:lines[0]
-    " Match common comment patterns: //, #, --, *, <!-- etc.
-    let l:prefix_match = matchstr(l:first_line, '^\s*\(//\|#\|--\|\*\|<!--\|/\*\|"\|;\|%\)')
-    if l:prefix_match != ''
-      let l:comment_prefix = l:prefix_match . ' '
-    endif
-  endif
-  
-  " Strip comment prefixes from d2 content for processing
-  let l:clean_lines = []
-  for l:line in l:lines
-    if l:comment_prefix != ''
-      " Remove the comment prefix and any leading spaces after it
-      let l:escaped_prefix = escape(trim(l:comment_prefix), '/.*[]^$~\')
-      let l:clean_line = substitute(l:line, '^\s*' . l:escaped_prefix . '\s*', '', '')
-      call add(l:clean_lines, l:clean_line)
-    else
-      call add(l:clean_lines, l:line)
-    endif
-  endfor
-  
-  " Write clean content to temp file
-  call writefile(l:clean_lines, l:tmpname)
-  
+  let [l:lines, l:comment_prefix] = s:selection_input(a:firstline, a:lastline)
+  call writefile(l:lines, l:tmpname)
+
   let l:cmd = get(g:, 'd2_ascii_command', 'd2')
   
   " Add ascii-mode flag if not extended
@@ -334,12 +338,9 @@ function! d2#ascii#PreviewSelection() range abort
   let l:tmpname = tempname() . '.d2'
   let l:output_file = tempname() . '.txt'
   
-  " Get selected text
-  let l:lines = getline(a:firstline, a:lastline)
-  
-  " Write selected content to temp file
+  let [l:lines, _] = s:selection_input(a:firstline, a:lastline)
   call writefile(l:lines, l:tmpname)
-  
+
   let l:cmd = get(g:, 'd2_ascii_command', 'd2')
   
   " Add ascii-mode flag if not extended
