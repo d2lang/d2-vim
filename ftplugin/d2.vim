@@ -110,5 +110,7 @@ command! -buffer D2PreviewToggle call d2#ascii#PreviewToggle()
 command! -buffer D2PreviewUpdate call d2#ascii#PreviewUpdate()
 command! -buffer D2AsciiToggle call d2#ascii#ToggleAutoRender()
 
-" Normal mode mapping for D2 files - preview entire buffer
-nnoremap <buffer> <Leader>d2 :D2Preview<CR>
+if get(g:, "d2_default_mappings", 1)
+  " Normal mode mapping for D2 files - preview entire buffer
+  nnoremap <buffer> <Leader>d2 :D2Preview<CR>
+endif

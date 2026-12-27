@@ -20,11 +20,13 @@ command! -range D2ReplaceSelection <line1>,<line2>call d2#ascii#ReplaceSelection
 " Global command for copying ASCII preview (works in any file)
 command! D2PreviewCopy call d2#ascii#CopyPreview()
 
-" Global mapping for D2 selection preview
-vnoremap <Leader>d2 :D2PreviewSelection<CR>
+if get(g:, "d2_default_mappings", 1)
+  " Global mapping for D2 selection preview
+  vnoremap <Leader>d2 :D2PreviewSelection<CR>
 
-" Global mapping for replacing D2 selection with ASCII render
-vnoremap <Leader>rd2 :D2ReplaceSelection<CR>
+  " Global mapping for replacing D2 selection with ASCII render
+  vnoremap <Leader>rd2 :D2ReplaceSelection<CR>
 
-" Global mapping for copying ASCII preview to clipboard and yank register
-nnoremap <Leader>yd2 :D2PreviewCopy<CR>
+  " Global mapping for copying ASCII preview to clipboard and yank register
+  nnoremap <Leader>yd2 :D2PreviewCopy<CR>
+endif

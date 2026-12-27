@@ -74,6 +74,8 @@ COMMANDS                                                          *d2-commands*
   and Vim's yank register. This allows pasting with both 'p' (yank register)
   and Ctrl+V (system clipboard). Only works when a preview window is open.
 
+To disable the default mappings, see |g:d2_default_mappings|.
+
 <Leader>d2                                                            *<Leader>d2*
   Context-sensitive mapping:
   - Visual mode (any file): Render selected text as ASCII (|:D2PreviewSelection|)
@@ -123,6 +125,11 @@ The mode is controlled by |g:d2_ascii_mode|. When set to "standard", the
 
 ==============================================================================
 SETTINGS                                                          *d2-settings*
+
+                                                       *g:d2_default_mappings*
+Set this to 0 before the plugin loads to skip the global mappings and the
+buffer-local mapping in D2 files. All commands remain available.
+Default: 1 (enabled)
 
                                                            *g:d2_fmt_autosave*
 Enable or disable automatic formatting on save.
